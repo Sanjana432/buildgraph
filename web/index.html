@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BuildGraph · Incremental build report</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to build report</a>
+  <header><div><a href="/" aria-label="BuildGraph home">BuildGraph</a><span>Build diagnostics</span></div></header>
+  <main id="main">
+    <h1>Incremental build report</h1>
+    <p class="intro">Replay a dependency graph and inspect which outputs are built, reused, or repaired.</p>
+    <form id="scenario" class="panel controls" aria-label="Build controls">
+      <label for="case">Build scenario</label>
+      <div><select id="case"><option value="cold">First build</option><option value="warm">Repeat build</option><option value="edit">Change one input</option><option value="corrupt">Repair a cached output</option></select><button type="submit">Run build</button></div>
+      <p id="status" role="status" aria-live="polite">Loading the sample pipeline…</p>
+    </form>
+    <section id="report" aria-label="Build outcomes" aria-busy="true" hidden>
+      <div id="counts" class="counts" aria-label="Output summary"></div>
+      <div class="report-grid">
+        <section class="panel" aria-labelledby="pipeline-title">
+          <div class="panel-heading"><h2 id="pipeline-title">Task graph</h2><p>Tasks are grouped by dependency depth. Select a task to inspect its cache decision.</p></div>
+          <div id="pipeline" class="pipeline" role="region" aria-label="Scrollable task graph" tabindex="0"></div>
+        </section>
+        <aside class="panel" aria-labelledby="details-title">
+          <div class="panel-heading"><h2 id="details-title">Task details</h2></div>
+          <div class="task-details" id="task-details"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

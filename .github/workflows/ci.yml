@@ -1,0 +1,54 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: go test ./...
+      - run: go vet ./...
+      - run: node --check web/app.js
+      - name: Run the CLI and HTTP demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspace="$(mktemp -d)"
+          go build -o "$workspace/buildgraph" .
+          printf 'release note\n' > "$workspace/title.txt"
+          printf '{"tasks":[{"id":"normalize","op":"upper","inputs":["title.txt"],"needs":[]}]}\n' > "$workspace/pipeline.json"
+          "$workspace/buildgraph" build -manifest "$workspace/pipeline.json" -root "$workspace" -cache "$workspace/cache" > "$workspace/cold.json"
+          "$workspace/buildgraph" build -manifest "$workspace/pipeline.json" -root "$workspace" -cache "$workspace/cache" > "$workspace/warm.json"
+          key="$(node -p "require(process.argv[1]).steps[0].key" "$workspace/cold.json")"
+          "$workspace/buildgraph" artifact -key "$key" -cache "$workspace/cache" > "$workspace/result.txt"
+          printf 'RELEASE NOTE\n' | cmp - "$workspace/result.txt"
+          "$workspace/buildgraph" demo edit > "$workspace/edit.json"
+          "$workspace/buildgraph" serve 8201 > "$workspace/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..24}; do
+            if curl -fsS 'http://127.0.0.1:8201/api/demo?scenario=corrupt' > "$workspace/corrupt.json"; then break; fi
+            sleep 0.25
+          done
+          node --input-type=commonjs - "$workspace" <<'JS'
+          const assert = require('node:assert/strict');
+          const root = process.argv[2];
+          const cold = require(root + '/cold.json');
+          const warm = require(root + '/warm.json');
+          const edit = require(root + '/edit.json');
+          const corrupt = require(root + '/corrupt.json');
+          assert.equal(cold.built, 1);
+          assert.equal(warm.reused, 1);
+          assert.equal(edit.built, 3);
+          assert.equal(corrupt.repaired, 1);
+          assert.equal(corrupt.reused, 3);
+          JS
