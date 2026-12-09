@@ -69,3 +69,5 @@ node --check web/app.js
 ~~~
 
 The tests cover repeat builds, downstream invalidation, artifact repair and invalid manifests. GitHub CI also exercises the build, demo and artifact commands and the loopback demo API.
+
+[Engineering walkthrough](ENGINEERING.md) covers a reproducible comparison, the expected evidence, and the model boundary.
